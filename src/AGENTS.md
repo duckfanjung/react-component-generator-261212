@@ -24,7 +24,7 @@ bun run test src
 
 - Testing Library + `userEvent`. 공통 설정은 `test/setup.ts` (각 테스트 후 `cleanup`).
 - 쿼리는 역할과 접근 가능한 이름 기준이다. 버튼 문구 `컴포넌트 생성`, `생성 중...` 은 테스트 계약이다 (`components/PromptInput.test.tsx:9`, `:27`). 문구를 바꾸면 테스트를 같이 수정한다.
-- 현재 테스트는 `PromptInput` 만 있다. 훅, `ComponentCard`, `App` 은 테스트가 없다.
+- 테스트가 있는 곳: `PromptInput`, `App`(API 키 입력), `utils/`, `hooks/`(영속화 훅, `useComponentGenerator`). `ComponentCard`, `LivePreview`, `CodeView` 는 테스트가 없다.
 
 ## Local Golden Rules
 
