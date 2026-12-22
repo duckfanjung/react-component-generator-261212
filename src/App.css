@@ -327,6 +327,37 @@
   color: #8a889c;
 }
 
+.prompt-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+}
+
+.prompt-counter {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-code);
+}
+
+.prompt-counter--over {
+  padding: 0 6px;
+  background: var(--red);
+  color: #ffffff;
+}
+
+.prompt-error {
+  color: var(--red);
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.prompt-textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
 .btn-generate {
   height: 52px;
   padding: 0 24px;
