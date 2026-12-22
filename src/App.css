@@ -387,6 +387,28 @@
   font-weight: 700;
 }
 
+.history-header {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-clear-history {
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.82rem;
+  text-decoration: underline;
+}
+
+.btn-clear-history:hover {
+  color: var(--red);
+}
+
 .example-chip {
   min-height: 64px;
   padding: 10px 12px;
