@@ -1,6 +1,7 @@
 import type { GeneratedComponent, Provider } from '../types';
 
 export const HISTORY_LIMIT = 20;
+export const COMPONENTS_LIMIT = 50;
 
 const PROVIDERS: Provider[] = ['anthropic', 'google'];
 
@@ -22,7 +23,7 @@ export function reviveComponents(raw: unknown): GeneratedComponent[] | undefined
     if (Number.isNaN(date.getTime())) continue;
     result.push({ id, prompt, code, createdAt: date });
   }
-  return result;
+  return result.slice(0, COMPONENTS_LIMIT);
 }
 
 /** 최근 사용한 프롬프트를 맨 앞에 두고, 중복을 제거하고, 최대 개수를 지킨다. */
@@ -50,7 +51,8 @@ export function reviveProvider(raw: unknown): Provider | undefined {
 
 export function reviveHistory(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) return undefined;
-  return raw;
+  const cleaned = raw.map((item: string) => item.trim()).filter(Boolean);
+  return [...new Set(cleaned)].slice(0, HISTORY_LIMIT);
 }
 
 export const STORAGE_KEYS = {

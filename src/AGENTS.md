@@ -32,7 +32,8 @@ bun run test src
 - Don't: `enum`, `namespace`, 생성자 파라미터 프로퍼티를 쓰지 않는다 (`erasableSyntaxOnly`, `../tsconfig.app.json:22`).
 - Don't: 사용하지 않는 변수나 파라미터를 남기지 않는다. 빌드가 실패한다 (`../tsconfig.app.json:20-21`).
 - Do: 새로고침 후 유지할 상태는 `usePersistentState` 로 `localStorage` 에 저장한다. 키 이름은 `utils/persistence.ts` 의 `STORAGE_KEYS`(`rcg:` 접두사)에서만 정의한다. 저장값은 신뢰하지 말고 `revive*` 함수로 형식을 검증한다.
-- Do: API 키는 `useProviderSettings` 가 provider 별로 따로 저장한다. 한 provider 의 키를 다른 provider 호출에 보내지 않는다 (Google 은 키가 URL 에 들어간다).
-- Don't: 생성 컴포넌트 코드는 react-live 로 같은 오리진에서 실행되어 `localStorage` 를 읽을 수 있다. API 키 외에 민감한 값을 `localStorage` 에 추가하지 않는다.
+- Do: API 키는 `useProviderSettings` 가 provider 별로 따로, `sessionStorage` 에만 저장한다. 한 provider 의 키를 다른 provider 호출에 보내지 않는다 (Google 은 키가 URL 에 들어간다).
+- Don't: API 키를 `localStorage` 에 저장하지 않는다. 생성 컴포넌트 코드는 react-live 로 같은 오리진에서 실행되어 `localStorage` 를 읽을 수 있다. 민감한 값은 `usePersistentState` 의 storage 인자로 `sessionStorage` 를 넘긴다.
+- Do: 저장 개수에 상한을 둔다 (`HISTORY_LIMIT`, `COMPONENTS_LIMIT`). 용량 초과 시 저장이 조용히 실패한다.
 - Don't: 서버에서 받은 `envKeys` 외의 방법으로 서버 키 존재 여부를 추측하지 않는다 (`App.tsx:24-31`).
 - Do: 버튼에는 `type="button"` 을 명시한다. `form` 안에서 의도치 않게 submit 되는 것을 막는다 (`components/ComponentCard.tsx:55-66`).

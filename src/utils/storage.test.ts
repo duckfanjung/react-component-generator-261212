@@ -3,6 +3,7 @@ import { loadJSON, saveJSON } from './storage';
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -52,5 +53,19 @@ describe('saveJSON', () => {
       throw new Error('QuotaExceededError');
     });
     expect(() => saveJSON('k', 'v')).not.toThrow();
+  });
+
+  it('지정한 storage 에 저장하고 localStorage 는 건드리지 않는다', () => {
+    saveJSON('k', 'v', sessionStorage);
+    expect(sessionStorage.getItem('k')).toBe('"v"');
+    expect(localStorage.getItem('k')).toBeNull();
+  });
+});
+
+describe('loadJSON storage 지정', () => {
+  it('지정한 storage 에서 읽는다', () => {
+    sessionStorage.setItem('k', JSON.stringify('세션'));
+    localStorage.setItem('k', JSON.stringify('로컬'));
+    expect(loadJSON('k', 'fb', undefined, sessionStorage)).toBe('세션');
   });
 });

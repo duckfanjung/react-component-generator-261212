@@ -5,6 +5,8 @@ import {
   reviveApiKeys,
   reviveProvider,
   reviveHistory,
+  HISTORY_LIMIT,
+  COMPONENTS_LIMIT,
 } from './persistence';
 
 describe('reviveComponents', () => {
@@ -78,5 +80,32 @@ describe('reviveHistory', () => {
     expect(reviveHistory(['a', 'b'])).toEqual(['a', 'b']);
     expect(reviveHistory(['a', 1])).toBeUndefined();
     expect(reviveHistory('a')).toBeUndefined();
+  });
+
+});
+
+describe('reviveHistory 정리', () => {
+  it('중복과 빈 문자열을 제거하고 공백을 다듬는다 (먼저 나온 순서 유지)', () => {
+    expect(reviveHistory(['a', ' b ', 'a', '', '  '])).toEqual(['a', 'b']);
+  });
+
+  it('최대 개수를 넘는 항목은 잘라낸다', () => {
+    const many = Array.from({ length: 30 }, (_, i) => `p${i}`);
+    expect(reviveHistory(many)).toHaveLength(HISTORY_LIMIT);
+    expect(reviveHistory(many)![0]).toBe('p0');
+  });
+});
+
+describe('reviveComponents 상한', () => {
+  it('최대 개수를 넘으면 앞쪽(최신) 항목만 남긴다', () => {
+    const raw = Array.from({ length: COMPONENTS_LIMIT + 5 }, (_, i) => ({
+      id: String(i),
+      prompt: 'p',
+      code: 'c',
+      createdAt: '2026-01-02T03:04:05.000Z',
+    }));
+    const result = reviveComponents(raw)!;
+    expect(result).toHaveLength(COMPONENTS_LIMIT);
+    expect(result[0].id).toBe('0');
   });
 });

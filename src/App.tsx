@@ -38,7 +38,7 @@ function App() {
       return;
     }
     addPrompt(prompt);
-    generate(prompt, apiKey || undefined, provider);
+    generate(prompt, apiKey.trim() || undefined, provider);
   };
 
   // provider 별로 키가 따로 저장되므로, 전환해도 다른 provider 의 키가 전송되지 않는다.
@@ -130,6 +130,14 @@ function App() {
                 type="button"
               >
                 {showKey ? '숨기기' : '보기'}
+              </button>
+              <button
+                className="btn-toggle-key"
+                onClick={() => setApiKey('')}
+                type="button"
+                disabled={!apiKey}
+              >
+                지우기
               </button>
             </div>
             <p className={`key-status ${hasEnvKey ? 'key-status--ready' : ''}`}>

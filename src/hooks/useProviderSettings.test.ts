@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useProviderSettings } from './useProviderSettings';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe('useProviderSettings', () => {
   it('기본값은 google provider 와 빈 API 키다', () => {
@@ -39,5 +42,21 @@ describe('useProviderSettings', () => {
     act(() => result.current.setApiKey('anthropic-key'));
     act(() => result.current.setProvider('google'));
     expect(result.current.apiKey).toBe('google-key');
+  });
+
+  it('API 키는 sessionStorage 에만 저장하고 localStorage 에는 남기지 않는다', () => {
+    const { result } = renderHook(() => useProviderSettings());
+    act(() => result.current.setApiKey('secret'));
+
+    expect(sessionStorage.getItem('rcg:apiKeys')).toContain('secret');
+    expect(localStorage.getItem('rcg:apiKeys')).toBeNull();
+  });
+
+  it('이전 버전이 localStorage 에 남긴 API 키를 삭제하고 사용하지 않는다', () => {
+    localStorage.setItem('rcg:apiKeys', JSON.stringify({ anthropic: '', google: 'old-key' }));
+    const { result } = renderHook(() => useProviderSettings());
+
+    expect(result.current.apiKey).toBe('');
+    expect(localStorage.getItem('rcg:apiKeys')).toBeNull();
   });
 });
