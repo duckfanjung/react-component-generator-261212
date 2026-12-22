@@ -1,13 +1,7 @@
 import { stripCodeFences, ensureRenderCall } from './generator';
 import { withModelFallback } from './fallback';
 import { mapApiError } from './errors';
-import {
-  parseSseData,
-  extractAnthropicDelta,
-  extractGoogleDelta,
-  encodeStreamEvent,
-  type StreamEvent,
-} from './stream';
+import { anthropicTextStream, googleTextStream, toStreamEvents, encodeStreamEvent } from './stream';
 
 // 우선순위 순서. 앞 모델이 실패하면 다음 모델로 폴백한다.
 const GOOGLE_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash'];
@@ -165,13 +159,7 @@ async function openAnthropicStream(prompt: string, apiKey: string): Promise<Asyn
     throw new Error(`Claude API error: ${response.status}`);
   }
 
-  const body = response.body;
-  return (async function* () {
-    for await (const data of parseSseData(body)) {
-      const text = extractAnthropicDelta(JSON.parse(data));
-      if (text) yield text;
-    }
-  })();
+  return anthropicTextStream(response.body);
 }
 
 async function openGoogleStream(prompt: string, apiKey: string): Promise<AsyncGenerator<string>> {
@@ -192,36 +180,21 @@ async function openGoogleStream(prompt: string, apiKey: string): Promise<AsyncGe
     return res;
   });
 
-  const body = response.body!;
-  return (async function* () {
-    for await (const data of parseSseData(body)) {
-      const { text, truncated } = extractGoogleDelta(JSON.parse(data));
-      if (text) yield text;
-      if (truncated) {
-        throw new Error('생성된 코드가 너무 길어 잘렸습니다. 더 간단한 컴포넌트를 요청해주세요.');
-      }
-    }
-  })();
+  return googleTextStream(response.body!);
 }
 
+// 클라이언트가 읽는 만큼만 가져오고(pull), 연결이 끊기면 cancel 로 업스트림 호출까지 정리한다.
 function streamResponse(chunks: AsyncGenerator<string>): Response {
   const encoder = new TextEncoder();
+  const events = toStreamEvents(chunks);
   const body = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const send = (event: StreamEvent) => controller.enqueue(encoder.encode(encodeStreamEvent(event)));
-      let full = '';
-      try {
-        for await (const text of chunks) {
-          full += text;
-          send({ type: 'delta', text });
-        }
-        send({ type: 'done', code: ensureRenderCall(stripCodeFences(full)) });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        send({ type: 'error', error: mapApiError(message).error });
-      } finally {
-        controller.close();
-      }
+    async pull(controller) {
+      const { done, value } = await events.next();
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(encodeStreamEvent(value)));
+    },
+    async cancel() {
+      await events.return(undefined);
     },
   });
 

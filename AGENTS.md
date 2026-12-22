@@ -49,7 +49,7 @@ bun run build      # tsc -b && vite build
 
 ### 알려진 비대칭 (수정 시 양쪽 확인)
 
-- 출력 잘림(`MAX_TOKENS`) 검사는 Google 경로에만 있다 (`server/index.ts:123`). Anthropic 경로는 `stop_reason` 을 확인하지 않는다 (`:68-96`).
+- 출력 잘림(`MAX_TOKENS`) 검사는 스트리밍 경로(`server/stream.ts`)에는 두 provider 모두 있지만, 비스트리밍 `/api/generate` 는 Google 에만 있다 (`server/index.ts:123`). `callAnthropic` 은 `stop_reason` 을 확인하지 않는다 (`:68-96`).
 - 모델 폴백은 Google 에만 적용된다 (`GOOGLE_MODELS`, `server/index.ts:5`, `:135`). Anthropic 은 단일 모델 하드코딩 (`:77`).
 
 ## Test Boundary

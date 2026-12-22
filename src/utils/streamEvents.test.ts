@@ -35,4 +35,27 @@ describe('readStreamEvents', () => {
     const stream = toStream(['{"type":"error","error":"x"}']);
     expect(await collect(readStreamEvents(stream))).toEqual([{ type: 'error', error: 'x' }]);
   });
+
+  it('해석할 수 없는 줄이 오면 한국어 에러를 던진다', async () => {
+    const stream = toStream(['not json\n']);
+    await expect(collect(readStreamEvents(stream))).rejects.toThrow('서버 응답을 해석할 수 없습니다.');
+  });
+
+  it('소비자가 중간에 멈추면 응답 본문 reader 를 cancel 한다', async () => {
+    let cancelled = false;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"type":"delta","text":"a"}\n{"type":"delta","text":"b"}\n'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    for await (const event of readStreamEvents(stream)) {
+      expect(event).toEqual({ type: 'delta', text: 'a' });
+      break;
+    }
+    expect(cancelled).toBe(true);
+  });
 });

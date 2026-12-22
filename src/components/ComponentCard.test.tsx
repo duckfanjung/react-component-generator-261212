@@ -37,6 +37,22 @@ describe('ComponentCard 스트리밍', () => {
     expect(screen.getByRole('status')).toHaveTextContent('코드 생성 중');
   });
 
+  it('스트리밍 중에는 불완전한 코드를 실행하지 않도록 미리보기 탭이 비활성화된다', () => {
+    const { rerender } = renderCard('const A', true);
+    expect(screen.getByRole('button', { name: '미리보기' })).toBeDisabled();
+
+    rerender('render(<div>hi</div>);', false);
+    expect(screen.getByRole('button', { name: '미리보기' })).toBeEnabled();
+  });
+
+  it('스트리밍 중에는 삭제 버튼이 보이지 않고, 끝나면 나타난다', () => {
+    const { rerender } = renderCard('const A', true);
+    expect(screen.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument();
+
+    rerender('render(<div>hi</div>);', false);
+    expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument();
+  });
+
   it('스트리밍이 끝나면 미리보기 탭으로 자동 전환된다', () => {
     const { rerender } = renderCard('const A', true);
 

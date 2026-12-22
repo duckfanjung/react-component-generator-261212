@@ -61,12 +61,14 @@ export function ComponentCard({
           >
             {isLoading ? '생성 중...' : '재생성'}
           </button>
-          <button
-            className="btn-remove"
-            onClick={() => onRemove(component.id)}
-          >
-            삭제
-          </button>
+          {!isStreaming && (
+            <button
+              className="btn-remove"
+              onClick={() => onRemove(component.id)}
+            >
+              삭제
+            </button>
+          )}
         </div>
       </div>
       <div className="card-tabs">
@@ -74,6 +76,7 @@ export function ComponentCard({
           type="button"
           className={`tab ${activeTab === 'preview' ? 'tab--active' : ''}`}
           onClick={() => setActiveTab('preview')}
+          disabled={isStreaming}
         >
           미리보기
         </button>
