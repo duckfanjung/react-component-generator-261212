@@ -27,6 +27,10 @@ bun run build      # tsc -b && vite build
 - API 키 값은 클라이언트로 내려보내지 않는다. `/api/config` 는 키 존재 여부(boolean)만 반환한다 (`server/index.ts:147-156`). 키 문자열을 응답, 로그, 에러 메시지에 넣지 않는다.
 - Google 호출 URL 에는 키가 쿼리스트링으로 포함된다 (`server/index.ts:99`). 이 URL 이나 `response.url` 을 에러 메시지에 넣지 않는다. 에러 메시지는 catch 에서 그대로 클라이언트에 전달된다 (`server/index.ts:192-211`). 현재 메시지는 상태 코드만 사용한다 (`:85`, `:112`).
 - `.env` 는 커밋하지 않는다 (`.gitignore:32`).
+- 민감 파일은 읽거나 수정하거나 접근하지 않는다. `.claude/settings.json` 의 `permissions.deny` 가 이를 차단한다. 차단 대상: `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.test`, `.env.*.local`, `*credential*`, `*secret*`, `*.pem`, `*.key`, SSH 키, `.npmrc`, `.aws/`, `.ssh/`.
+  - Read/Edit 도구뿐 아니라 `cat`, `type`, `Get-Content`, `grep` 같은 셸 명령으로 우회하지 않는다.
+  - 키가 필요하면 값을 읽지 않고 변수 이름(`ENV_KEYS`)만 다룬다. 값이 필요한 작업은 사용자에게 직접 요청한다.
+  - 차단 대상을 추가하거나 완화할 때는 `permissions.deny` 와 이 목록을 함께 수정한다.
 
 ### Do
 
