@@ -1,16 +1,13 @@
 // provider 스트리밍 응답을 파싱하고 클라이언트용 이벤트로 변환·직렬화하는 순수 함수들.
 // 부수효과(Bun.serve, fetch 등)가 없어 단위 테스트가 가능하다.
 import { stripCodeFences, ensureRenderCall } from './generator';
-import { mapApiError } from './errors';
+import { mapApiError, TRUNCATED_MESSAGE, BLOCKED_MESSAGE, EMPTY_MESSAGE } from './errors';
 
 export type StreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; code: string }
   | { type: 'error'; error: string };
 
-const TRUNCATED_MESSAGE = '생성된 코드가 너무 길어 잘렸습니다. 더 간단한 컴포넌트를 요청해주세요.';
-const BLOCKED_MESSAGE = '모델이 응답을 차단했습니다. 요청 내용을 바꿔 다시 시도해주세요.';
-const EMPTY_MESSAGE = '생성된 코드가 비어 있습니다. 다시 시도해주세요.';
 
 /** SSE 응답 본문에서 `data:` 값을 순서대로 꺼낸다. `[DONE]` 표식은 건너뛴다. 중간에 멈추면 업스트림 연결을 닫는다. */
 export async function* parseSseData(stream: ReadableStream<Uint8Array>): AsyncGenerator<string> {
@@ -59,8 +56,15 @@ export function parseAnthropicEvent(json: unknown): { text: string; error?: stri
   };
 
   if (event.type === 'error') {
-    const errorType = event.error?.type ?? 'unknown';
-    const code = errorType === 'overloaded_error' ? '503' : errorType === 'rate_limit_error' ? '429' : errorType;
+    const errorType = event.error?.type ?? '';
+    const code =
+      errorType === 'overloaded_error'
+        ? '503'
+        : errorType === 'rate_limit_error'
+          ? '429'
+          : /^[a-z_]{1,40}$/.test(errorType)
+            ? errorType
+            : 'unknown';
     return { text: '', error: `Claude API error: ${code}` };
   }
   if (event.type === 'message_delta' && event.delta?.stop_reason === 'max_tokens') {
@@ -83,7 +87,7 @@ export function extractGoogleDelta(json: unknown): { text: string; truncated: bo
   const text = candidate?.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
 
   if (chunk.error) {
-    return { text, truncated: false, error: `Gemini API error: ${chunk.error.code ?? 'unknown'}` };
+    return { text, truncated: false, error: `Gemini API error: ${/^\d{3}$/.test(String(chunk.error.code)) ? chunk.error.code : 'unknown'}` };
   }
   if (finishReason && finishReason !== 'STOP' && finishReason !== 'MAX_TOKENS') {
     return { text, truncated: false, error: BLOCKED_MESSAGE };
@@ -130,6 +134,32 @@ export async function* toStreamEvents(chunks: AsyncIterable<string>): AsyncGener
 
   const code = ensureRenderCall(stripCodeFences(full));
   yield code.trim() ? { type: 'done', code } : { type: 'error', error: EMPTY_MESSAGE };
+}
+
+/**
+ * 이벤트를 NDJSON 바이트 스트림으로 바꾼다. 클라이언트가 읽는 만큼만 가져오고(pull),
+ * 연결이 끊기면 onCancel 로 업스트림 요청을 먼저 중단한 뒤 이벤트 생성기를 정리한다.
+ * 업스트림이 멈춰 있어도 중단 신호로 대기 중인 읽기가 풀려야 정리가 끝난다.
+ */
+export function toNdjsonStream(
+  events: AsyncGenerator<StreamEvent>,
+  onCancel: () => void,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let cancelled = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await events.next();
+      if (cancelled) return;
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(encodeStreamEvent(value)));
+    },
+    async cancel() {
+      cancelled = true;
+      onCancel();
+      await events.return(undefined);
+    },
+  });
 }
 
 /** 이벤트를 한 줄 JSON(NDJSON)으로 직렬화한다. */

@@ -26,6 +26,9 @@ bun run test server
 
 ## Local Golden Rules
 
+- Do: 두 생성 라우트의 요청 검증은 `request.ts` 의 `parseGenerateRequest` 하나로 공유한다. provider 화이트리스트, prompt 타입·길이(`MAX_PROMPT_LENGTH`), apiKey 형식을 검증하고 실패하면 400. 라우트에 검증 코드를 복사하지 않는다.
+- Don't: 클라이언트에 나가는 에러 문구에 업스트림 원문(파서 에러, 네트워크 예외)을 넣지 않는다. `mapApiError` 는 우리가 만든 안내 문구(`errors.ts` 상수)와 `Claude|Gemini API error: <상태코드|타입>` 형식만 통과시키고 나머지는 고정 문구로 바꾼다. 새 안내 문구는 `errors.ts` 에 상수로 추가한다.
+- Do: 스트리밍 업스트림 호출에는 `AbortSignal`(연결 끊김 + `UPSTREAM_TIMEOUT_MS`)을 넘긴다. 클라이언트가 끊으면 `toNdjsonStream` 의 `onCancel` 이 abort 해서 멈춘 업스트림의 대기 중 읽기를 풀어야 정리가 끝난다.
 - Don't: 에러 메시지에 요청 URL 을 넣지 않는다. Google URL 에 API 키가 있다 (`index.ts:99`).
 - Don't: 에러 메시지에서 상태 코드 숫자를 빼지 않는다. 503/429 분기가 `message.includes` 에 의존한다 (`index.ts:194`, `:201`).
 - Do: provider 응답이 잘렸는지 검사한다. Google 은 `finishReason === 'MAX_TOKENS'` (`index.ts:123`), 스트리밍 경로는 Google·Anthropic 모두 `stream.ts` 가 검사한다(`max_tokens`, `error` 이벤트, 차단). 비스트리밍 `callAnthropic` 에는 아직 없다. 새 provider 를 만들 때 빠뜨리지 않는다.

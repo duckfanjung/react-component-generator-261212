@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ComponentCard } from './ComponentCard';
 import type { GeneratedComponent } from '../types';
 
@@ -19,8 +20,26 @@ function renderCard(code: string, isStreaming: boolean) {
         isLoading={nextStreaming}
       />,
     );
-  return { rerender };
+  return { rerender, props };
 }
+
+describe('ComponentCard 동작 버튼', () => {
+  it('삭제 버튼을 누르면 컴포넌트 id 로 onRemove 를 호출한다', async () => {
+    const { props } = renderCard('render(<div>hi</div>);', false);
+
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }));
+
+    expect(props.onRemove).toHaveBeenCalledWith('c1');
+  });
+
+  it('재생성 버튼을 누르면 원래 프롬프트로 onRegenerate 를 호출한다', async () => {
+    const { props } = renderCard('render(<div>hi</div>);', false);
+
+    await userEvent.click(screen.getByRole('button', { name: '재생성' }));
+
+    expect(props.onRegenerate).toHaveBeenCalledWith('카드');
+  });
+});
 
 describe('ComponentCard 스트리밍', () => {
   it('스트리밍 중에는 코드 탭이 선택되고 생성 중인 코드가 보인다', () => {

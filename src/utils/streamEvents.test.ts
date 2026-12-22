@@ -58,4 +58,17 @@ describe('readStreamEvents', () => {
     }
     expect(cancelled).toBe(true);
   });
+
+  it.each([
+    ['알 수 없는 type', '{"type":"nope"}'],
+    ['type 이 없는 객체', '{"text":"a"}'],
+    ['JSON 객체가 아닌 값', '42'],
+    ['text 가 문자열이 아닌 delta', '{"type":"delta","text":1}'],
+    ['code 가 없는 done', '{"type":"done"}'],
+    ['code 가 문자열이 아닌 done', '{"type":"done","code":null}'],
+    ['error 가 문자열이 아닌 error', '{"type":"error","error":{"a":1}}'],
+  ])('형식이 올바르지 않은 이벤트(%s)는 한국어 에러를 던진다', async (_name, line) => {
+    const stream = toStream([`${line}\n`]);
+    await expect(collect(readStreamEvents(stream))).rejects.toThrow('서버 응답을 해석할 수 없습니다.');
+  });
 });

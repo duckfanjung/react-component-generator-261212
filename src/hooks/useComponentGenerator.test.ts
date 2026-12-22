@@ -131,6 +131,55 @@ describe('useComponentGenerator 스트리밍', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('알 수 없는 이벤트를 받으면 컴포넌트를 저장하지 않고 에러를 표시한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(streamResponse(ndjson([{ type: 'nope' }]))),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('카드', undefined, 'google'));
+
+    expect(result.current.error).toBe('서버 응답을 해석할 수 없습니다.');
+    expect(result.current.components).toHaveLength(0);
+    expect(localStorage.getItem('rcg:components')).not.toContain('undefined');
+  });
+
+  it('생성 중에 다시 generate 를 호출하면 무시하고 먼저 시작한 생성만 완료한다', async () => {
+    const stream = mockControlledStream();
+    const { result } = renderHook(() => useComponentGenerator());
+
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = result.current.generate('첫 번째', undefined, 'google');
+      second = result.current.generate('두 번째', undefined, 'google');
+    });
+    await act(async () => {
+      stream.push({ type: 'done', code: 'render(<div />);' });
+      stream.close();
+      await Promise.all([first, second]);
+    });
+
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(result.current.components).toHaveLength(1);
+    expect(result.current.components[0].prompt).toBe('첫 번째');
+  });
+
+  it('에러가 난 뒤 다시 생성하면 이전 에러가 지워진다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(Response.json({ error: '요청이 너무 많습니다.' }, { status: 429 })),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+    await act(() => result.current.generate('카드', undefined, 'google'));
+    expect(result.current.error).toBe('요청이 너무 많습니다.');
+
+    mockFetchOnce('render(<div />);');
+    await act(() => result.current.generate('카드', undefined, 'google'));
+    expect(result.current.error).toBeNull();
+    expect(result.current.components).toHaveLength(1);
+  });
+
   it('스트리밍 엔드포인트로 provider 와 함께 요청한다', async () => {
     mockFetchOnce('render(<div />);');
     const { result } = renderHook(() => useComponentGenerator());

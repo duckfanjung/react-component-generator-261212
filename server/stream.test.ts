@@ -7,6 +7,7 @@ import {
   anthropicTextStream,
   googleTextStream,
   toStreamEvents,
+  toNdjsonStream,
 } from './stream';
 
 function toStream(chunks: string[]): ReadableStream<Uint8Array> {
@@ -67,6 +68,11 @@ describe('parseAnthropicEvent', () => {
     expect(parseAnthropicEvent(json)).toEqual({ text: '', error: 'Claude API error: api_error' });
   });
 
+  it('에러 타입에 허용되지 않은 문자가 있으면 unknown 으로 바꾼다', () => {
+    const json = { type: 'error', error: { type: '<script>x</script> 503' } };
+    expect(parseAnthropicEvent(json)).toEqual({ text: '', error: 'Claude API error: unknown' });
+  });
+
   it('stop_reason 이 max_tokens 이면 잘림 에러로 변환한다', () => {
     const json = { type: 'message_delta', delta: { stop_reason: 'max_tokens' } };
     expect(parseAnthropicEvent(json)).toEqual({
@@ -106,6 +112,14 @@ describe('extractGoogleDelta', () => {
       text: '',
       truncated: false,
       error: 'Gemini API error: 503',
+    });
+  });
+
+  it('error.code 가 숫자 3자리가 아니면 unknown 으로 바꾼다', () => {
+    expect(extractGoogleDelta({ error: { code: 'x y z' } })).toEqual({
+      text: '',
+      truncated: false,
+      error: 'Gemini API error: unknown',
     });
   });
 
@@ -183,6 +197,14 @@ describe('googleTextStream', () => {
 });
 
 describe('toStreamEvents', () => {
+  it('JSON 이 아닌 SSE data 는 파서 에러 원문 대신 고정 문구의 error 이벤트가 된다', async () => {
+    const body = toStream(['data: <html>502 Bad Gateway</html>\n\n']);
+    const events = await collect(toStreamEvents(anthropicTextStream(body)));
+    expect(events).toEqual([
+      { type: 'error', error: '요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' },
+    ]);
+  });
+
   async function* chunks(...texts: string[]) {
     for (const text of texts) yield text;
   }
@@ -252,5 +274,54 @@ describe('parseSseData 정리', () => {
       break;
     }
     expect(cancelled).toBe(true);
+  });
+});
+
+describe('toNdjsonStream', () => {
+  async function readAll(stream: ReadableStream<Uint8Array>): Promise<string> {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return text;
+      text += decoder.decode(value, { stream: true });
+    }
+  }
+
+  it('이벤트를 한 줄씩 NDJSON 으로 내보내고 끝나면 닫는다', async () => {
+    async function* chunks() {
+      yield 'const Card = () => <div />;';
+    }
+    const text = await readAll(toNdjsonStream(toStreamEvents(chunks()), () => {}));
+    expect(text.trim().split('\n').map((line) => JSON.parse(line))).toEqual([
+      { type: 'delta', text: 'const Card = () => <div />;' },
+      { type: 'done', code: 'const Card = () => <div />;\n\nrender(<Card />);' },
+    ]);
+  });
+
+  it('업스트림이 멈춰 있어도 취소하면 onCancel 로 연결을 끊어 정리가 끝난다', async () => {
+    const controller = new AbortController();
+    let cleaned = false;
+    async function* hanging() {
+      try {
+        yield 'a';
+        await new Promise<never>((_, reject) => {
+          controller.signal.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      } finally {
+        cleaned = true;
+      }
+    }
+    const stream = toNdjsonStream(toStreamEvents(hanging()), () => controller.abort());
+    const reader = stream.getReader();
+    await reader.read(); // delta 'a'
+    const pendingRead = reader.read(); // 업스트림이 멈춘 채로 대기 중인 읽기
+    pendingRead.catch(() => {});
+
+    await reader.cancel();
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(cleaned).toBe(true);
   });
 });

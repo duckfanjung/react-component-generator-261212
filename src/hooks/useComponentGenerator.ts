@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { usePersistentState } from './usePersistentState';
 import { STORAGE_KEYS, COMPONENTS_LIMIT, reviveComponents } from '../utils/persistence';
 import { readStreamEvents } from '../utils/streamEvents';
@@ -26,8 +26,12 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
   const [streaming, setStreaming] = useState<StreamingComponent | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 진행 중인 생성이 있으면 새 호출을 무시한다. 상태(streaming, isLoading)가 하나라서 겹치면 서로 지운다.
+  const inFlight = useRef(false);
 
   const generate = useCallback(async (prompt: string, apiKey: string | undefined, provider: Provider) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setIsLoading(true);
     setError(null);
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -69,6 +73,7 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
       const message = err instanceof Error ? err.message : 'Unknown error';
       setError(message);
     } finally {
+      inFlight.current = false;
       setStreaming(null);
       setIsLoading(false);
     }
