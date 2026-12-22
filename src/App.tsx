@@ -20,8 +20,10 @@ function App() {
     anthropic: false,
     google: false,
   });
-  const { components, isLoading, error, generate, removeComponent, clearAll } =
+  const { components, streaming, isLoading, error, generate, removeComponent, clearAll } =
     useComponentGenerator();
+  // 생성 중인 카드를 맨 앞에 둔다. 완료되면 같은 id 의 저장된 컴포넌트가 그 자리를 이어받아 카드가 유지된다.
+  const cards = streaming ? [streaming, ...components] : components;
 
   useEffect(() => {
     fetch('/api/config')
@@ -156,7 +158,7 @@ function App() {
       )}
 
       <section className="results-section">
-        {components.length > 0 && (
+        {cards.length > 0 && (
           <div className="results-header">
             <h2>생성된 컴포넌트</h2>
             <button className="btn-clear" onClick={clearAll}>
@@ -165,7 +167,7 @@ function App() {
           </div>
         )}
 
-        {components.length === 0 && !isLoading && (
+        {cards.length === 0 && !isLoading && (
           <div className="empty-state">
             <div className="titlebar">
               <span className="close-box" aria-hidden="true" />
@@ -187,7 +189,7 @@ function App() {
           </div>
         )}
 
-        {isLoading && (
+        {isLoading && !streaming && (
           <div className="loading-card" role="status">
             <p>컴포넌트를 생성하고 있습니다...</p>
             <div className="loading-bar" aria-hidden="true" />
@@ -195,13 +197,14 @@ function App() {
         )}
 
         <div className="results-grid">
-          {components.map((component) => (
+          {cards.map((component) => (
             <ComponentCard
               key={component.id}
               component={component}
               onRemove={removeComponent}
               onRegenerate={handleGenerate}
               isLoading={isLoading}
+              isStreaming={component.id === streaming?.id}
             />
           ))}
         </div>

@@ -8,13 +8,28 @@ interface ComponentCardProps {
   onRemove: (id: string) => void;
   onRegenerate: (prompt: string) => void;
   isLoading: boolean;
+  /** LLM 이 코드를 아직 생성하는 중이면 true. 코드 탭을 열고, 끝나면 미리보기로 전환한다. */
+  isStreaming?: boolean;
 }
 
 type Tab = 'preview' | 'code';
 
-export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: ComponentCardProps) {
-  const [activeTab, setActiveTab] = useState<Tab>('preview');
+export function ComponentCard({
+  component,
+  onRemove,
+  onRegenerate,
+  isLoading,
+  isStreaming = false,
+}: ComponentCardProps) {
+  const [activeTab, setActiveTab] = useState<Tab>(isStreaming ? 'code' : 'preview');
+  const [wasStreaming, setWasStreaming] = useState(isStreaming);
   const [previewKey, setPreviewKey] = useState(0);
+
+  // 스트리밍이 끝나는 순간에만 미리보기로 전환한다. 이후 탭 선택은 사용자 몫이다.
+  if (wasStreaming !== isStreaming) {
+    setWasStreaming(isStreaming);
+    if (!isStreaming) setActiveTab('preview');
+  }
   const createdAt = component.createdAt.toLocaleTimeString('ko-KR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -46,12 +61,14 @@ export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: 
           >
             {isLoading ? '생성 중...' : '재생성'}
           </button>
-          <button
-            className="btn-remove"
-            onClick={() => onRemove(component.id)}
-          >
-            삭제
-          </button>
+          {!isStreaming && (
+            <button
+              className="btn-remove"
+              onClick={() => onRemove(component.id)}
+            >
+              삭제
+            </button>
+          )}
         </div>
       </div>
       <div className="card-tabs">
@@ -59,6 +76,7 @@ export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: 
           type="button"
           className={`tab ${activeTab === 'preview' ? 'tab--active' : ''}`}
           onClick={() => setActiveTab('preview')}
+          disabled={isStreaming}
         >
           미리보기
         </button>
@@ -70,6 +88,12 @@ export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: 
           코드
         </button>
       </div>
+      {isStreaming && (
+        <div className="stream-status" role="status">
+          <span className="stream-dot" aria-hidden="true" />
+          코드 생성 중...
+        </div>
+      )}
       <div className="card-content">
         {activeTab === 'preview' ? (
           <LivePreview key={previewKey} code={component.code} />
