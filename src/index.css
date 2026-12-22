@@ -1,0 +1,42 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --font-pixel: 'Galmuri11', 'Galmuri9', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-code: 'Galmuri Mono', 'GalmuriMono11', Consolas, 'D2Coding', monospace;
+}
+
+body {
+  font-family: var(--font-pixel);
+  background-color: #3f8f8b;
+  background-image:
+    linear-gradient(45deg, rgba(27, 26, 46, 0.16) 25%, transparent 25%, transparent 75%, rgba(27, 26, 46, 0.16) 75%),
+    linear-gradient(45deg, rgba(27, 26, 46, 0.16) 25%, transparent 25%, transparent 75%, rgba(27, 26, 46, 0.16) 75%);
+  background-size: 4px 4px;
+  background-position: 0 0, 2px 2px;
+  color: #1b1a2e;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #2f3fe0;
+  color: #ffffff;
+}
