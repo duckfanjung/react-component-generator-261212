@@ -1,10 +1,15 @@
 import { useState, useCallback } from 'react';
 import { usePersistentState } from './usePersistentState';
 import { STORAGE_KEYS, COMPONENTS_LIMIT, reviveComponents } from '../utils/persistence';
+import { readStreamEvents } from '../utils/streamEvents';
 import type { GeneratedComponent, Provider } from '../types';
+
+/** 생성 중인 컴포넌트. 완료되면 같은 id 로 components 에 추가된다. */
+export type StreamingComponent = GeneratedComponent;
 
 interface UseComponentGeneratorReturn {
   components: GeneratedComponent[];
+  streaming: StreamingComponent | null;
   isLoading: boolean;
   error: string | null;
   generate: (prompt: string, apiKey: string | undefined, provider: Provider) => Promise<void>;
@@ -18,38 +23,53 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
     [],
     reviveComponents,
   );
+  const [streaming, setStreaming] = useState<StreamingComponent | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const generate = useCallback(async (prompt: string, apiKey: string | undefined, provider: Provider) => {
     setIsLoading(true);
     setError(null);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const createdAt = new Date();
+    let accumulated = '';
+    let completed = false;
 
     try {
-      const res = await fetch('/api/generate', {
+      const res = await fetch('/api/generate/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, ...(apiKey && { apiKey }), provider }),
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
+      // 스트림이 시작되기 전의 실패는 일반 JSON 에러 응답이다.
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Failed to generate component');
       }
 
-      const newComponent: GeneratedComponent = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        prompt,
-        code: data.code,
-        createdAt: new Date(),
-      };
+      for await (const event of readStreamEvents(res.body)) {
+        if (event.type === 'delta') {
+          accumulated += event.text;
+          setStreaming({ id, prompt, code: accumulated, createdAt });
+        } else if (event.type === 'error') {
+          throw new Error(event.error);
+        } else {
+          const newComponent: GeneratedComponent = { id, prompt, code: event.code, createdAt };
+          setComponents((prev) => [newComponent, ...prev].slice(0, COMPONENTS_LIMIT));
+          setStreaming(null);
+          completed = true;
+        }
+      }
 
-      setComponents((prev) => [newComponent, ...prev].slice(0, COMPONENTS_LIMIT));
+      if (!completed) {
+        throw new Error('생성이 중간에 끊겼습니다. 다시 시도해주세요.');
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       setError(message);
     } finally {
+      setStreaming(null);
       setIsLoading(false);
     }
   }, [setComponents]);
@@ -62,5 +82,5 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
     setComponents([]);
   }, [setComponents]);
 
-  return { components, isLoading, error, generate, removeComponent, clearAll };
+  return { components, streaming, isLoading, error, generate, removeComponent, clearAll };
 }

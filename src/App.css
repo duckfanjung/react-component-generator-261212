@@ -554,6 +554,32 @@
   }
 }
 
+/* ---------- 스트리밍 상태 표시 ---------- */
+.stream-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--yellow);
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.stream-dot {
+  width: 10px;
+  height: 10px;
+  background: var(--pink);
+  border: 2px solid var(--ink);
+  animation: stream-blink 0.8s steps(2, jump-none) infinite;
+}
+
+@keyframes stream-blink {
+  to {
+    background: var(--paper);
+  }
+}
+
 /* ---------- 컴포넌트 창 ---------- */
 .component-card {
   overflow: hidden;
@@ -757,6 +783,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .stream-dot {
+    animation: none;
+  }
+
   .loading-bar {
     animation: none;
     background-size: 60% 100%;
