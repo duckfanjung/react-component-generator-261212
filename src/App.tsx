@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { PromptInput } from './components/PromptInput';
 import { ComponentCard } from './components/ComponentCard';
 import { useComponentGenerator } from './hooks/useComponentGenerator';
+import { useProviderSettings } from './hooks/useProviderSettings';
+import { usePromptHistory } from './hooks/usePromptHistory';
 import type { Provider } from './types';
 import './App.css';
 
@@ -11,9 +13,9 @@ const PROVIDER_CONFIG = {
 } as const;
 
 function App() {
-  const [apiKey, setApiKey] = useState('');
+  const { provider, setProvider, apiKey, setApiKey } = useProviderSettings();
+  const { history, addPrompt, clearHistory } = usePromptHistory();
   const [showKey, setShowKey] = useState(false);
-  const [provider, setProvider] = useState<Provider>('google');
   const [envKeys, setEnvKeys] = useState<Record<Provider, boolean>>({
     anthropic: false,
     google: false,
@@ -35,12 +37,13 @@ function App() {
       alert(`${PROVIDER_CONFIG[provider].label} API 키를 입력하거나 .env에 설정해주세요.`);
       return;
     }
-    generate(prompt, apiKey || undefined, provider);
+    addPrompt(prompt);
+    generate(prompt, apiKey.trim() || undefined, provider);
   };
 
+  // provider 별로 키가 따로 저장되므로, 전환해도 다른 provider 의 키가 전송되지 않는다.
   const handleProviderChange = (newProvider: Provider) => {
     setProvider(newProvider);
-    setApiKey('');
   };
 
   const activeProvider = PROVIDER_CONFIG[provider].label;
@@ -77,7 +80,12 @@ function App() {
             <span className="close-box" aria-hidden="true" />
             <span className="titlebar-title">새 컴포넌트</span>
           </div>
-          <PromptInput onGenerate={handleGenerate} isLoading={isLoading} />
+          <PromptInput
+            onGenerate={handleGenerate}
+            isLoading={isLoading}
+            history={history}
+            onClearHistory={clearHistory}
+          />
         </section>
 
         <aside className="settings-panel" aria-label="실행 설정">
@@ -122,6 +130,14 @@ function App() {
                 type="button"
               >
                 {showKey ? '숨기기' : '보기'}
+              </button>
+              <button
+                className="btn-toggle-key"
+                onClick={() => setApiKey('')}
+                type="button"
+                disabled={!apiKey}
+              >
+                지우기
               </button>
             </div>
             <p className={`key-status ${hasEnvKey ? 'key-status--ready' : ''}`}>

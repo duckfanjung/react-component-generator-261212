@@ -50,8 +50,8 @@ bun run build      # tsc -b && vite build
 
 ## Test Boundary
 
-테스트가 있는 곳: `server/generator.ts`, `server/fallback.ts`, `src/components/PromptInput.tsx`.
-테스트가 없는 곳: `server/index.ts`(HTTP 핸들러, provider 호출), `src/hooks/useComponentGenerator.ts`, `ComponentCard`, `LivePreview`, `CodeView`, `App`. 이 영역을 수정하면 수동으로 `bun run dev` 로 동작을 확인하거나 테스트를 추가한다.
+테스트가 있는 곳: `server/generator.ts`, `server/fallback.ts`, `src/utils/`, `src/hooks/`, `src/components/PromptInput.tsx`, `src/App.tsx`(API 키 입력).
+테스트가 없는 곳: `server/index.ts`(HTTP 핸들러, provider 호출), `ComponentCard`, `LivePreview`, `CodeView`. 이 영역을 수정하면 수동으로 `bun run dev` 로 동작을 확인하거나 테스트를 추가한다.
 
 ## Standards
 
