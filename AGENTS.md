@@ -56,7 +56,8 @@ bun run build      # tsc -b && vite build
 ## Standards
 
 - 한국어: UI 문자열, 코드 주석, 커밋 메시지는 한국어. 식별자는 영어.
-- Git: 기본 브랜치에 직접 커밋하지 않고 `feat/...` 등 브랜치를 만든다. 커밋 메시지는 `feat|fix|refactor|chore: 요약` 형식의 한국어. 커밋은 `.claude/skills/commit` 스킬을 따른다.
+- Git: 기본 브랜치(`master`)에 직접 커밋하지 않고 `feat/...` 등 브랜치를 만든다. 커밋 메시지는 `feat|fix|refactor|chore: 요약` 형식의 한국어. 커밋은 `.claude/skills/commit` 스킬을 따른다.
+- 자동 커밋: 파일을 수정하는 작업이 끝나면 요청이 없어도 commit 스킬로 바로 커밋한다(승인 단계 없음). 테스트·린트·빌드가 실패하면 커밋하지 않는다. 푸시는 하지 않는다.
 - TypeScript 엄격 옵션 (`tsconfig.app.json:19-22`): `noUnusedLocals`, `noUnusedParameters`, `erasableSyntaxOnly`. 타입은 `import type` 으로 가져온다 (`verbatimModuleSyntax`, `:13`).
 
 ## Context Map
